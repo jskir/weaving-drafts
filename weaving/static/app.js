@@ -58,17 +58,35 @@ function draw() {
   const L = layout();
   const scale = window.devicePixelRatio || 1;
   // End 1, the tie-up and the treadling are on the right, so keep that edge in view.
-  const scroller = canvas.parentElement;
-  const fromRight = canvas.style.width
+  const scroller = canvas.parentElement.parentElement;
+  const sheet = $("sheet");
+  const fromRight = sheet.style.width
     ? scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft
     : 0;
-  canvas.width = (L.width + 1) * scale;
-  canvas.height = (L.height + 1) * scale;
-  canvas.style.width = `${L.width + 1}px`;
-  canvas.style.height = `${L.height + 1}px`;
-  scroller.scrollLeft = scroller.scrollWidth - scroller.clientWidth - fromRight;
+  const resized = sheet.style.width !== `${L.width + 1}px`
+    || sheet.style.height !== `${L.height + 1}px`;
+  if (resized) {
+    sheet.style.width = `${L.width + 1}px`;
+    sheet.style.height = `${L.height + 1}px`;
+    // Shrink the canvas first so that it cannot hold the scroll area open.
+    canvas.style.width = canvas.style.height = "0";
+    scroller.scrollLeft = scroller.scrollWidth - scroller.clientWidth - fromRight;
+  }
+  const viewWidth = Math.min(scroller.clientWidth, L.width + 1);
+  const viewHeight = Math.min(scroller.clientHeight, L.height + 1);
+  const left = scroller.scrollLeft;
+  const top = scroller.scrollTop;
+  canvas.width = viewWidth * scale;
+  canvas.height = viewHeight * scale;
+  canvas.style.width = `${viewWidth}px`;
+  canvas.style.height = `${viewHeight}px`;
+  const firstEnd = Math.max(1, L.ends - Math.floor((left + viewWidth) / CELL));
+  const lastEnd = Math.min(L.ends, L.ends - Math.floor(left / CELL));
+  const firstPick = Math.max(1, Math.floor((top - L.bodyY) / CELL) + 1);
+  const lastPick = Math.min(L.picks, Math.floor((top + viewHeight - L.bodyY) / CELL) + 1);
   const g = canvas.getContext("2d");
   g.scale(scale, scale);
+  g.translate(-left, -top);
   g.font = "10px system-ui, sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -92,7 +110,7 @@ function draw() {
   const last = Number($("last").value);
   const selected = (name, n) => axis === name && n >= first && n <= last;
 
-  for (let end = 1; end <= L.ends; end++) {
+  for (let end = firstEnd; end <= lastEnd; end++) {
     const x = endX(end);
     if (selected("threading", end)) {
       g.fillStyle = "#ffd54f";
@@ -115,10 +133,11 @@ function draw() {
   }
   for (let shaft = 1; shaft <= d.shafts; shaft++) text(shaft, L.weftX, shaftY(shaft));
 
-  for (let pick = 1; pick <= L.picks; pick++) {
+  for (let pick = firstPick; pick <= lastPick; pick++) {
     const y = pickY(pick);
-    for (let end = 1; end <= L.ends; end++) {
-      const up = state.drawdown[pick - 1][end - 1];
+    const row = state.treadle_rows[d.treadling[pick - 1] - 1];
+    for (let end = firstEnd; end <= lastEnd; end++) {
+      const up = row ? row[end - 1] : null;
       const fill = up === null ? "#ddd" : up ? d.warp_colors[end - 1] : d.weft_colors[pick - 1];
       cell(endX(end), y, fill);
     }
@@ -139,8 +158,8 @@ function onClick(event) {
   const d = state.draft;
   const L = layout();
   const box = canvas.getBoundingClientRect();
-  const x = event.clientX - box.left;
-  const y = event.clientY - box.top;
+  const x = event.clientX - box.left + canvas.parentElement.parentElement.scrollLeft;
+  const y = event.clientY - box.top + canvas.parentElement.parentElement.scrollTop;
   const color = $("color").value;
 
   const end = x >= 0 && x < L.ends * CELL ? L.ends - Math.floor(x / CELL) : null;
@@ -235,6 +254,9 @@ $("file").addEventListener("change", (event) => {
 });
 $("save").addEventListener("click", saveFile);
 canvas.addEventListener("click", onClick);
+const redraw = () => requestAnimationFrame(() => state && draw());
+canvas.parentElement.parentElement.addEventListener("scroll", redraw);
+window.addEventListener("resize", redraw);
 $("undo").addEventListener("click", undo);
 $("new").addEventListener("click", () => run("new", {}));
 $("size").addEventListener("submit", (event) => {

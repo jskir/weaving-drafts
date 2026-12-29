@@ -9,4 +9,5 @@ input[type="number"] { width: 4.5em; }
 #notes { color: #7a5200; margin: 4px 0; }
 .hint { color: #666; margin: 4px 0 12px; }
 .scroll { overflow: auto; max-height: 75vh; }
-canvas { display: block; cursor: pointer; }
+/* The sheet gives the scrollbars their size; the canvas covers only what is visible. */
+canvas { display: block; cursor: pointer; position: sticky; top: 0; left: 0; }

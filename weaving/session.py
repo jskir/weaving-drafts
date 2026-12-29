@@ -70,10 +70,10 @@ class DraftSession:
             return self.draft
 
     def state(self):
-        """The draft, its drawdown and undo availability, as plain data."""
+        """The draft, each treadle's drawdown row and undo availability, as plain data."""
         with self._lock:
             return {
                 "draft": self.draft.to_dict(),
-                "drawdown": ops.drawdown(self.draft),
+                "treadle_rows": ops.treadle_rows(self.draft),
                 "can_undo": bool(self._history),
             }

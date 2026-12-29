@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass, replace
 
 MIN_SHAFTS, MAX_SHAFTS = 2, 8
 MIN_TREADLES, MAX_TREADLES = 2, 10
-MAX_THREADS = 400
+MAX_THREADS = 2400
 DEFAULT_WARP = "#1f4e79"
 DEFAULT_WEFT = "#f2e8cf"
 
@@ -72,13 +72,16 @@ def drawdown(draft):
 
     A cell is None when its end is unthreaded or its pick has no treadle.
     """
-    raised = [frozenset(shafts) for shafts in draft.tieup]
+    rows = treadle_rows(draft)
+    blank = [None] * len(draft.threading)
+    return [list(blank if t is None else rows[t - 1]) for t in draft.treadling]
+
+
+def treadle_rows(draft):
+    """The drawdown row each treadle produces: much smaller than a large drawdown."""
     return [
-        [
-            None if treadle is None or shaft is None else shaft in raised[treadle - 1]
-            for shaft in draft.threading
-        ]
-        for treadle in draft.treadling
+        [None if shaft is None else shaft in tied for shaft in draft.threading]
+        for tied in map(frozenset, draft.tieup)
     ]
 
 

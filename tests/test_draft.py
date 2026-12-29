@@ -62,7 +62,7 @@ class EditTest(unittest.TestCase):
             lambda: ops.reverse(d, "threading", 3, 2),
             lambda: ops.resize(d, shafts=9),
             lambda: ops.resize(d, treadles=11),
-            lambda: ops.repeat(d, "threading", 1, 32, copies=20),
+            lambda: ops.repeat(d, "threading", 1, 32, copies=80),
             lambda: ops.mirror(d, "threading", 2, 2, double_turn=False),
         ):
             with self.assertRaises(ops.DraftError):

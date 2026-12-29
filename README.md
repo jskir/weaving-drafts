@@ -1,6 +1,7 @@
 # Weaving drafts
 
-A local draft editor for a rising-shed jack loom with 2–8 shafts and 2–10 treadles.
+A local draft editor for a rising-shed jack loom with 2–8 shafts, 2–10 treadles and up
+to 2,400 ends and 2,400 picks.
 
 Run from the repository root (PowerShell), then open http://127.0.0.1:8100:
 
@@ -19,7 +20,7 @@ Use **Save WIF** to keep it (your browser downloads the file) and **Open WIF** t
 
 - Thread, pick, shaft and treadle numbers are used as written.
 - Sinking-shed tie-ups are kept as written, with a notice.
-- Files needing more than 8 shafts, 10 treadles or 400 threads, a liftplan without
+- Files needing more than 8 shafts, 10 treadles or 2,400 threads, a liftplan without
   treadling, or several shafts per end or treadles per pick are refused.
 - Only the draft and thread colors are kept. Thickness, spacing, notes and the like are
   not written back when you save.

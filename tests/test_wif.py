@@ -80,7 +80,7 @@ class WifTest(unittest.TestCase):
             (wif(THREADING="1=1,2"), "more than one shaft"),
             (wif(TREADLING="1=1,2"), "more than one treadle"),
             (wif(LIFTPLAN="1=1,2"), "liftplan"),
-            (wif(THREADING="401=1"), "401 ends"),
+            (wif(THREADING="2401=1"), "2401 ends"),
             (wif(THREADING="1=x"), "expected a number"),
         ):
             with self.subTest(reason), self.assertRaisesRegex(ops.DraftError, reason):

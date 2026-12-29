@@ -23,8 +23,8 @@
     <form id="size">
       <label>Shafts <input name="shafts" type="number" min="2" max="8" required></label>
       <label>Treadles <input name="treadles" type="number" min="2" max="10" required></label>
-      <label>Ends <input name="ends" type="number" min="1" max="400" required></label>
-      <label>Picks <input name="picks" type="number" min="1" max="400" required></label>
+      <label>Ends <input name="ends" type="number" min="1" max="2400" required></label>
+      <label>Picks <input name="picks" type="number" min="1" max="2400" required></label>
       <button>Resize</button>
     </form>
     <button id="new">New draft</button>
@@ -52,7 +52,7 @@
     number to start a run; Shift-click to finish it. End 1 is at the right; pick 1 is at the top.</p>
 
   <div class="scroll">
-    <canvas id="draft" aria-label="Weaving draft"></canvas>
+    <div id="sheet"><canvas id="draft" aria-label="Weaving draft"></canvas></div>
   </div>
   <script src="app.js"></script>
 </body>
