@@ -7,6 +7,7 @@ import inspect
 import threading
 
 from weaving import draft as ops
+from weaving import plan as planning
 from weaving import wif
 
 
@@ -59,6 +60,10 @@ class DraftSession:
 
     def save_wif(self):
         return wif.to_wif(self.draft)
+
+    def plan(self, params=None):
+        """Size, warp length and yarn amounts for the current draft. Changes nothing."""
+        return planning.plan(self.draft, params)
 
     def _commit(self, result):
         if result != self.draft:

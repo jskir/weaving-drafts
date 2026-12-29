@@ -17,7 +17,7 @@ The draft lives in memory: reloading the page keeps it, stopping the server disc
 Use **Save WIF** to keep it (your browser downloads the file) and **Open WIF** to load one.
 
 The **Zoom** menu can fit the whole draft on screen. Below 44% it is view only, and
-colors blend. Cells are square, as for a balanced weave with equal ends and picks per inch.
+colors blend. Cells are square unless you turn on true proportions under Project planning.
 
 While you scroll, the threading stays at the top and the treadling at the right, with the
 tie-up in the corner (unless the window is too small to leave room for the drawdown).
@@ -30,6 +30,22 @@ Click an end or pick number, then Shift-click another, to select a run.
   thread color. "Before" means the lower numbers: right of an end, above a pick.
 - **Delete run** removes the run and renumbers the rest.
 - **Undo** (Ctrl+Z) and **Redo** (Ctrl+Y or Ctrl+Shift+Z) keep up to 200 steps.
+
+## Project planning
+
+Open **Project planning** to get the size, warp length, yarn amounts and sleying. It reads
+the draft and its colors without changing them. Width and length can each come from the
+draft (repeated as often as you like) or from a size, with the draft's colors repeating to
+fill it. The browser remembers your settings.
+
+- Sizes are as woven on the loom; the washed size is shrinkage taken off that.
+- Width in reed is the woven width plus draw-in. Woven warp length gets take-up added.
+- Warp: every item with its hems or fringe, the cut lines between items, loom waste
+  (13 in at the back and 10 in at the front to start) and, if chosen, a sample.
+- Floating selvedges are two ends beyond the draft, in the outside ends' colors.
+- Each pick uses the width in reed. A sample adds warp only.
+- Yarn amounts have no spare beyond these allowances.
+- True proportions use the ends per inch after draw-in and the picks per inch.
 
 ## WIF files
 
@@ -55,6 +71,7 @@ Click an end or pick number, then Shift-click another, to select a run.
 
 - `draft.py`: the draft and its operations, no web code.
 - `wif.py`: reading and writing WIF files.
+- `plan.py`: project planning arithmetic.
 - `session.py`: `DraftSession.apply(name, params)`, `undo()`, `redo()`, `open_wif()` and
   `save_wif()`.
 - `web.py`, `static/`: HTTP layer and browser UI.

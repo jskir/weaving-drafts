@@ -42,6 +42,13 @@ def create_app(session=None):
             raise HTTPException(status_code=400, detail=str(error)) from None
         return {**session.state(), "notes": notes}
 
+    @app.post("/api/plan")
+    def make_plan(params: dict = Body(default={})):
+        try:
+            return session.plan(params)
+        except DraftError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from None
+
     @app.post("/api/undo")
     def undo():
         session.undo()

@@ -62,6 +62,75 @@
     <button id="delete">Delete run</button>
   </fieldset>
 
+  <details id="planner">
+    <summary>Project planning</summary>
+    <form id="plan">
+      <fieldset class="bar">
+        <legend>Sett</legend>
+        <label>Units <select name="units">
+          <option value="imperial">Inches and yards</option>
+          <option value="metric">Centimeters and meters</option>
+        </select></label>
+        <label>Ends per <span class="short">in</span> <input name="sett" type="number" min="0.1" step="any" value="20"></label>
+        <label>Picks per <span class="short">in</span> <input name="ppi" type="number" min="0.1" step="any" value="20"></label>
+        <label>Reed, dents per <span class="reed-unit">in</span> <input name="reed" type="number" min="0.1" step="any" value="10"></label>
+        <label><input type="checkbox" id="proportions"> Show the draft in true proportions</label>
+      </fieldset>
+      <fieldset class="bar">
+        <legend>Size on the loom</legend>
+        <label>Width from <select name="width_from">
+          <option value="draft">the draft's ends</option>
+          <option value="size">a width</option>
+        </select></label>
+        <label data-when="width_from=draft">times <input name="width_repeats" type="number" min="1" value="1"></label>
+        <label data-when="width_from=size"><input name="width" type="number" min="0.1" step="any" value="20" aria-label="Width"> <span class="short">in</span></label>
+        <span class="break"></span>
+        <label>Length from <select name="length_from">
+          <option value="draft">the draft's picks</option>
+          <option value="size">a length</option>
+        </select></label>
+        <label data-when="length_from=draft">times <input name="length_repeats" type="number" min="1" value="1"></label>
+        <label data-when="length_from=size"><input name="length" type="number" min="0.1" step="any" value="70" aria-label="Length"> <span class="short">in</span></label>
+      </fieldset>
+      <fieldset class="bar">
+        <legend>Items on this warp</legend>
+        <label>Items <input name="items" type="number" min="1" max="100" value="1"></label>
+        <label>Ends finished with <select name="finish">
+          <option value="hem">hems</option>
+          <option value="fringe">fringe</option>
+        </select></label>
+        <label data-when="finish=hem">Each hem, woven <input name="hem" type="number" min="0" step="any" value="1.5"> <span class="short">in</span></label>
+        <label data-when="finish=fringe">Each fringe <input name="fringe" type="number" min="0" step="any" value="6"> <span class="short">in</span></label>
+        <label>Cut line picks <input name="cut_picks" type="number" min="0" max="100" value="3"></label>
+        <label data-when="finish=hem">Hem weft <select name="hem_weft">
+          <option value="body">same as body</option>
+          <option value="separate">separate yarn</option>
+        </select></label>
+        <label data-when="finish=hem hem_weft=separate">Hem picks per <span class="short">in</span> <input name="hem_ppi" type="number" min="0.1" step="any" value="24"></label>
+      </fieldset>
+      <fieldset class="bar">
+        <legend>Allowances</legend>
+        <label>Draw-in % <input name="drawin" type="number" min="0" step="any" value="10"></label>
+        <label>Take-up % <input name="takeup" type="number" min="0" step="any" value="10"></label>
+        <label>Width shrinkage % <input name="width_shrinkage" type="number" min="0" max="99" step="any" value="10"></label>
+        <label>Length shrinkage % <input name="length_shrinkage" type="number" min="0" max="99" step="any" value="10"></label>
+        <span class="break"></span>
+        <label>Loom waste, back <input name="loom_back" type="number" min="0" step="any" value="13"> <span class="short">in</span></label>
+        <label>front <input name="loom_front" type="number" min="0" step="any" value="10"> <span class="short">in</span></label>
+        <label><input name="floating" type="checkbox" checked> Add two floating selvedge ends</label>
+        <label><input name="sampling" type="checkbox"> Sample</label>
+        <label data-when="sampling=on"><input name="sample_length" type="number" min="0" step="any" value="18" aria-label="Sample length"> <span class="short">in</span></label>
+      </fieldset>
+      <fieldset class="bar">
+        <legend>Yarn on each cone or skein (leave blank to skip)</legend>
+        <label>Warp <input name="warp_cone" type="number" min="0" step="any"> <span class="long">yd</span></label>
+        <label>Weft <input name="weft_cone" type="number" min="0" step="any"> <span class="long">yd</span></label>
+        <label data-when="finish=hem hem_weft=separate">Hem <input name="hem_cone" type="number" min="0" step="any"> <span class="long">yd</span></label>
+      </fieldset>
+    </form>
+    <div id="results" aria-live="polite"></div>
+  </details>
+
   <p id="status" role="status"></p>
   <p id="notes" role="status"></p>
   <p class="hint">Click threading, tie-up, treadling or color cells to edit. Click an end or pick
@@ -71,5 +140,6 @@
     <div id="sheet"><canvas id="draft" aria-label="Weaving draft"></canvas></div>
   </div>
   <script src="app.js"></script>
+  <script src="plan.js"></script>
 </body>
 </html>

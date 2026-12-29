@@ -6,6 +6,7 @@ const EDIT_CELL = 8;  // smaller cells are too fiddly to click
 const GRID_CELL = 6;  // smaller cells have no grid lines
 const GAP = 8;
 let CELL = FULL_CELL;  // current cell size, set by the zoom menu
+let PICK = FULL_CELL;  // height of a pick row, which differs in true proportions
 const $ = (id) => document.getElementById(id);
 const canvas = $("draft");
 let state = null;
@@ -28,6 +29,7 @@ function request(path, body) {
       $("notes").textContent = (data.notes || []).join(" ");
       syncControls();
       draw();
+      document.dispatchEvent(new Event("draftchange"));
     } catch (error) {
       $("status").textContent = error.message;
     }
@@ -53,14 +55,14 @@ function layout() {
   return {
     ends, picks, warpY, threadingY, bodyY, sideX, weftX, numberX,
     width: numberX + 2 * CELL,
-    height: bodyY + picks * CELL,
+    height: bodyY + picks * PICK,
   };
 }
 
 /** The largest cell, up to full size, at which the whole draft is visible. */
 function fitCell(d, scroller) {
   const across = d.threading.length + d.treadles + 3;
-  const down = d.treadling.length + d.shafts + 2;
+  const down = d.treadling.length * proportion() + d.shafts + 2;
   const width = scroller.clientWidth - 2 * GAP - 2;
   const height = Math.floor(window.innerHeight * 0.75) - 2 * GAP - 2;
   return Math.min(FULL_CELL, width / across, height / down);
@@ -109,7 +111,7 @@ function drawCloth(g, d, ends, picks, x, y) {
   source.height = image.height;
   source.getContext("2d").putImageData(image, 0, 0);
   g.imageSmoothingQuality = "high";
-  g.drawImage(source, x, y, image.width * CELL, image.height * CELL);
+  g.drawImage(source, x, y, image.width * CELL, image.height * PICK);
 }
 
 function draw() {
@@ -117,6 +119,7 @@ function draw() {
   const scroller = canvas.parentElement.parentElement;
   const zoom = $("zoom").value;
   CELL = zoom === "fit" ? fitCell(d, scroller) : Number(zoom);
+  PICK = CELL * proportion();
   const L = layout();
   const scale = window.devicePixelRatio || 1;
   // End 1, the tie-up and the treadling are on the right, so keep that edge in view.
@@ -140,8 +143,8 @@ function draw() {
   canvas.style.height = `${viewHeight}px`;
   const firstEnd = Math.max(1, L.ends - Math.floor((left + viewWidth) / CELL));
   const lastEnd = Math.min(L.ends, L.ends - Math.floor(left / CELL));
-  const firstPick = Math.max(1, Math.floor((top - L.bodyY) / CELL) + 1);
-  const lastPick = Math.min(L.picks, Math.floor((top + viewHeight - L.bodyY) / CELL) + 1);
+  const firstPick = Math.max(1, Math.floor((top - L.bodyY) / PICK) + 1);
+  const lastPick = Math.min(L.picks, Math.floor((top + viewHeight - L.bodyY) / PICK) + 1);
   const g = canvas.getContext("2d");
   g.scale(scale, scale);
   g.font = "10px system-ui, sans-serif";
@@ -155,23 +158,23 @@ function draw() {
     g.fillRect(x, y, width, height);
   };
 
-  const grid = CELL >= GRID_CELL;
-  const cell = (x, y, fill) => {
+  const grid = Math.min(CELL, PICK) >= GRID_CELL;
+  const cell = (x, y, fill, height = CELL) => {
     if (!grid && fill === "#fff") return;
     g.fillStyle = fill;
-    g.fillRect(x, y, CELL, CELL);
+    g.fillRect(x, y, CELL, height);
     if (!grid) return;
     g.strokeStyle = "#999";
-    g.strokeRect(x + 0.5, y + 0.5, CELL, CELL);
+    g.strokeRect(x + 0.5, y + 0.5, CELL, height);
   };
-  const text = (value, x, y) => {
+  const text = (value, x, y, height = CELL) => {
     if (CELL < 12) return;
     g.fillStyle = "#333";
-    g.fillText(value, x + CELL / 2, y + CELL / 2);
+    g.fillText(value, x + CELL / 2, y + height / 2);
   };
   const endX = (end) => (L.ends - end) * CELL;
   const shaftY = (shaft) => L.threadingY + (d.shafts - shaft) * CELL;
-  const pickY = (pick) => L.bodyY + (pick - 1) * CELL;
+  const pickY = (pick) => L.bodyY + (pick - 1) * PICK;
 
   const axis = $("axis").value;
   const first = Number($("first").value);
@@ -195,25 +198,27 @@ function draw() {
     for (let end = firstEnd; end <= lastEnd; end++) {
       const up = row ? row[end - 1] : null;
       const fill = up === null ? "#ddd" : up ? d.warp_colors[end - 1] : d.weft_colors[pick - 1];
-      cell(endX(end), pickY(pick), fill);
+      cell(endX(end), pickY(pick), fill, PICK);
     }
   }
 
   // Treadling, at the right. Start 1px in to keep the drawdown's border.
   cover(sideFrom + 1, 0, viewWidth - sideFrom, viewHeight);
   shift(sideLeft, top);
-  outline(L.sideX, L.bodyY, d.treadles * CELL, L.picks * CELL);
+  outline(L.sideX, L.bodyY, d.treadles * CELL, L.picks * PICK);
+  // Short rows cannot each have a number.
+  const step = Math.max(1, Math.ceil(10 / PICK));
   for (let pick = firstPick; pick <= lastPick; pick++) {
     const y = pickY(pick);
     for (let t = 1; t <= d.treadles; t++) {
-      cell(L.sideX + (t - 1) * CELL, y, d.treadling[pick - 1] === t ? "#222" : "#fff");
+      cell(L.sideX + (t - 1) * CELL, y, d.treadling[pick - 1] === t ? "#222" : "#fff", PICK);
     }
-    cell(L.weftX, y, d.weft_colors[pick - 1]);
+    cell(L.weftX, y, d.weft_colors[pick - 1], PICK);
     if (selected("treadling", pick)) {
       g.fillStyle = "#ffd54f";
-      g.fillRect(L.numberX + 2, y, 2 * CELL - 2, CELL);
+      g.fillRect(L.numberX + 2, y, 2 * CELL - 2, PICK);
     }
-    text(pick, L.numberX + CELL / 2, y);
+    if (pick % step === 0) text(pick, L.numberX + CELL / 2, y, PICK);
   }
 
   // Threading, at the top.
@@ -270,7 +275,7 @@ function onClick(event) {
   const treadle = inSide ? Math.floor((x - L.sideX) / CELL) + 1 : null;
   const inThreading = y >= L.threadingY && y < L.threadingY + d.shafts * CELL;
   const shaft = inThreading ? d.shafts - Math.floor((y - L.threadingY) / CELL) : null;
-  const pick = y >= L.bodyY && y < L.height ? Math.floor((y - L.bodyY) / CELL) + 1 : null;
+  const pick = y >= L.bodyY && y < L.height ? Math.floor((y - L.bodyY) / PICK) + 1 : null;
 
   if (end && y < CELL) {
     select("threading", end, event.shiftKey);
