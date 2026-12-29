@@ -1,8 +1,11 @@
 "use strict";
 
 // Drawing and input only; every change to the draft goes through the server.
-const CELL = 18;
+const FULL_CELL = 18;
+const EDIT_CELL = 8;  // smaller cells are too fiddly to click
+const GRID_CELL = 6;  // smaller cells have no grid lines
 const GAP = 8;
+let CELL = FULL_CELL;  // current cell size, set by the zoom menu
 const $ = (id) => document.getElementById(id);
 const canvas = $("draft");
 let state = null;
@@ -53,19 +56,55 @@ function layout() {
   };
 }
 
+/** The largest cell, up to full size, at which the whole draft is visible. */
+function fitCell(d, scroller) {
+  const across = d.threading.length + d.treadles + 3;
+  const down = d.treadling.length + d.shafts + 2;
+  const width = scroller.clientWidth - 2 * GAP - 2;
+  const height = Math.floor(window.innerHeight * 0.75) - 2 * GAP - 2;
+  return Math.min(FULL_CELL, width / across, height / down);
+}
+
+/** One pixel per thread, scaled down with smoothing: far faster than drawing cells. */
+function drawCloth(g, d, ends, picks, x, y) {
+  if (ends[1] < ends[0] || picks[1] < picks[0]) return;
+  const image = new ImageData(ends[1] - ends[0] + 1, picks[1] - picks[0] + 1);
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const warp = d.warp_colors.map(rgb);
+  const weft = d.weft_colors.map(rgb);
+  let at = 0;
+  for (let pick = picks[0]; pick <= picks[1]; pick++) {
+    const row = state.treadle_rows[d.treadling[pick - 1] - 1];
+    for (let end = ends[1]; end >= ends[0]; end--) {
+      const up = row ? row[end - 1] : null;
+      const color = up === null ? [221, 221, 221] : up ? warp[end - 1] : weft[pick - 1];
+      image.data.set([...color, 255], at);
+      at += 4;
+    }
+  }
+  const source = document.createElement("canvas");
+  source.width = image.width;
+  source.height = image.height;
+  source.getContext("2d").putImageData(image, 0, 0);
+  g.imageSmoothingQuality = "high";
+  g.drawImage(source, x, y, image.width * CELL, image.height * CELL);
+}
+
 function draw() {
   const d = state.draft;
+  const scroller = canvas.parentElement.parentElement;
+  const zoom = $("zoom").value;
+  CELL = zoom === "fit" ? fitCell(d, scroller) : Number(zoom);
   const L = layout();
   const scale = window.devicePixelRatio || 1;
   // End 1, the tie-up and the treadling are on the right, so keep that edge in view.
-  const scroller = canvas.parentElement.parentElement;
   const sheet = $("sheet");
-  const fromRight = sheet.style.width
+  const fromRight = sheet.dataset.size
     ? scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft
     : 0;
-  const resized = sheet.style.width !== `${L.width + 1}px`
-    || sheet.style.height !== `${L.height + 1}px`;
-  if (resized) {
+  const size = `${L.width}x${L.height}`;
+  if (sheet.dataset.size !== size) {
+    sheet.dataset.size = size;
     sheet.style.width = `${L.width + 1}px`;
     sheet.style.height = `${L.height + 1}px`;
     // Shrink the canvas first so that it cannot hold the scroll area open.
@@ -91,13 +130,17 @@ function draw() {
   g.textAlign = "center";
   g.textBaseline = "middle";
 
+  const grid = CELL >= GRID_CELL;
   const cell = (x, y, fill) => {
+    if (!grid && fill === "#fff") return;
     g.fillStyle = fill;
     g.fillRect(x, y, CELL, CELL);
+    if (!grid) return;
     g.strokeStyle = "#999";
     g.strokeRect(x + 0.5, y + 0.5, CELL, CELL);
   };
   const text = (value, x, y) => {
+    if (CELL < 12) return;
     g.fillStyle = "#333";
     g.fillText(value, x + CELL / 2, y + CELL / 2);
   };
@@ -133,10 +176,19 @@ function draw() {
   }
   for (let shaft = 1; shaft <= d.shafts; shaft++) text(shaft, L.weftX, shaftY(shaft));
 
+  if (!grid) {
+    // Outline the blocks that have no grid lines to show their extent.
+    g.strokeStyle = "#999";
+    g.strokeRect(0, L.threadingY, L.ends * CELL, d.shafts * CELL);
+    g.strokeRect(L.sideX, L.threadingY, d.treadles * CELL, d.shafts * CELL);
+    g.strokeRect(L.sideX, L.bodyY, d.treadles * CELL, L.picks * CELL);
+    drawCloth(g, d, [firstEnd, lastEnd], [firstPick, lastPick], endX(lastEnd), pickY(firstPick));
+  }
+
   for (let pick = firstPick; pick <= lastPick; pick++) {
     const y = pickY(pick);
     const row = state.treadle_rows[d.treadling[pick - 1] - 1];
-    for (let end = firstEnd; end <= lastEnd; end++) {
+    for (let end = firstEnd; grid && end <= lastEnd; end++) {
       const up = row ? row[end - 1] : null;
       const fill = up === null ? "#ddd" : up ? d.warp_colors[end - 1] : d.weft_colors[pick - 1];
       cell(endX(end), y, fill);
@@ -155,6 +207,10 @@ function draw() {
 
 function onClick(event) {
   if (!state) return;
+  if (CELL < EDIT_CELL) {
+    $("notes").textContent = "Zoom in to edit.";
+    return;
+  }
   const d = state.draft;
   const L = layout();
   const box = canvas.getBoundingClientRect();
@@ -257,6 +313,13 @@ canvas.addEventListener("click", onClick);
 const redraw = () => requestAnimationFrame(() => state && draw());
 canvas.parentElement.parentElement.addEventListener("scroll", redraw);
 window.addEventListener("resize", redraw);
+$("zoom").addEventListener("change", () => {
+  // Start the new zoom level at end 1 and pick 1.
+  delete $("sheet").dataset.size;
+  canvas.parentElement.parentElement.scrollTop = 0;
+  $("notes").textContent = "";
+  if (state) draw();
+});
 $("undo").addEventListener("click", undo);
 $("new").addEventListener("click", () => run("new", {}));
 $("size").addEventListener("submit", (event) => {

@@ -16,6 +16,9 @@ Tests:
 The draft lives in memory: reloading the page keeps it, stopping the server discards it.
 Use **Save WIF** to keep it (your browser downloads the file) and **Open WIF** to load one.
 
+The **Zoom** menu can fit the whole draft on screen. Below 44% it is view only, and
+colors blend. Cells are square, as for a balanced weave with equal ends and picks per inch.
+
 ## WIF files
 
 - Thread, pick, shaft and treadle numbers are used as written.
