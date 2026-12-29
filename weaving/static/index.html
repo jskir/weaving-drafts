@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weaving drafts</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Weaving draft <small>rising-shed jack loom</small></h1>
+
+  <div class="bar">
+    <button id="undo" title="Ctrl+Z">Undo</button>
+    <label>Thread color <input type="color" id="color" value="#a23b2a"></label>
+    <form id="size">
+      <label>Shafts <input name="shafts" type="number" min="2" max="8" required></label>
+      <label>Treadles <input name="treadles" type="number" min="2" max="10" required></label>
+      <label>Ends <input name="ends" type="number" min="1" max="400" required></label>
+      <label>Picks <input name="picks" type="number" min="1" max="400" required></label>
+      <button>Resize</button>
+    </form>
+    <button id="new">New draft</button>
+  </div>
+
+  <fieldset class="bar">
+    <legend>Selected run</legend>
+    <select id="axis" aria-label="Threading or treadling">
+      <option value="threading">Threading (ends)</option>
+      <option value="treadling">Treadling (picks)</option>
+    </select>
+    <label>From <input id="first" type="number" min="1" value="1"></label>
+    <label>To <input id="last" type="number" min="1" value="4"></label>
+    <button id="repeat">Repeat</button>
+    <label>Extra copies <input id="copies" type="number" min="1" value="1"></label>
+    <button id="mirror-point" title="1-2-3-4 becomes 1-2-3-4-3-2-1">Mirror (point)</button>
+    <button id="mirror-full" title="1-2-3-4 becomes 1-2-3-4-4-3-2-1">Mirror (double turn)</button>
+    <button id="reverse">Reverse</button>
+    <button id="paint">Color run</button>
+  </fieldset>
+
+  <p id="status" role="status"></p>
+  <p class="hint">Click threading, tie-up, treadling or color cells to edit. Click an end or pick
+    number to start a run; Shift-click to finish it. End 1 is at the right; pick 1 is at the top.</p>
+
+  <div class="scroll">
+    <canvas id="draft" aria-label="Weaving draft"></canvas>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
