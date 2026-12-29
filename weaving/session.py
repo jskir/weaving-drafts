@@ -7,6 +7,7 @@ import inspect
 import threading
 
 from weaving import draft as ops
+from weaving import wif
 
 
 def _new(draft, shafts=4, treadles=4, ends=32, picks=32):
@@ -44,11 +45,23 @@ class DraftSession:
         except TypeError as error:
             raise ops.DraftError(f"{name}: {error}") from None
         with self._lock:
-            result = operation(self.draft, **params)
-            if result != self.draft:
-                self._history = (self._history + [self.draft])[-HISTORY_LIMIT:]
-                self.draft = result
-            return self.draft
+            return self._commit(operation(self.draft, **params))
+
+    def open_wif(self, text):
+        """Replace the draft with a WIF file's contents. Returns notes for the user."""
+        result, notes = wif.from_wif(text)
+        with self._lock:
+            self._commit(result)
+        return notes
+
+    def save_wif(self):
+        return wif.to_wif(self.draft)
+
+    def _commit(self, result):
+        if result != self.draft:
+            self._history = (self._history + [self.draft])[-HISTORY_LIMIT:]
+            self.draft = result
+        return self.draft
 
     def undo(self):
         with self._lock:

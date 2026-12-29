@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from weaving.draft import DraftError
@@ -28,6 +29,18 @@ def create_app(session=None):
         except DraftError as error:
             raise HTTPException(status_code=400, detail=str(error)) from None
         return session.state()
+
+    @app.get("/api/wif", response_class=PlainTextResponse)
+    def save_wif():
+        return session.save_wif()
+
+    @app.post("/api/wif")
+    def open_wif(text: str = Body(embed=True)):
+        try:
+            notes = session.open_wif(text)
+        except DraftError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from None
+        return {**session.state(), "notes": notes}
 
     @app.post("/api/undo")
     def undo():

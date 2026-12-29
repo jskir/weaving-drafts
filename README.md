@@ -13,6 +13,16 @@ Tests:
     .venv\Scripts\python -m unittest discover -s tests -t .
 
 The draft lives in memory: reloading the page keeps it, stopping the server discards it.
+Use **Save WIF** to keep it (your browser downloads the file) and **Open WIF** to load one.
+
+## WIF files
+
+- Thread, pick, shaft and treadle numbers are used as written.
+- Sinking-shed tie-ups are kept as written, with a notice.
+- Files needing more than 8 shafts, 10 treadles or 400 threads, a liftplan without
+  treadling, or several shafts per end or treadles per pick are refused.
+- Only the draft and thread colors are kept. Thickness, spacing, notes and the like are
+  not written back when you save.
 
 ## Conventions
 
@@ -28,7 +38,8 @@ The draft lives in memory: reloading the page keeps it, stopping the server disc
 ## Layout
 
 - `draft.py`: the draft and its operations, no web code.
-- `session.py`: `DraftSession.apply(name, params)` and `undo()`.
+- `wif.py`: reading and writing WIF files.
+- `session.py`: `DraftSession.apply(name, params)`, `undo()`, `open_wif()` and `save_wif()`.
 - `web.py`, `static/`: HTTP layer and browser UI.
 
 A chat assistant should call `apply`, `undo` and `state` on a `DraftSession`. To let it

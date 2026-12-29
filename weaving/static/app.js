@@ -22,6 +22,7 @@ function request(path, body) {
       if (!response.ok) throw new Error(data.detail || response.statusText);
       state = data;
       $("status").textContent = "";
+      $("notes").textContent = (data.notes || []).join(" ");
       syncControls();
       draw();
     } catch (error) {
@@ -196,6 +197,43 @@ function selection() {
   };
 }
 
+async function openFile(file) {
+  const text = await file.text();
+  let opened = false;
+  await request("/api/wif", () => {
+    opened = true;
+    return { text };
+  });
+  // Keep the old name if the file was refused.
+  if (opened && !$("status").textContent) {
+    $("filename").value = file.name.replace(/\.wif$/i, "");
+  }
+}
+
+function saveFile() {
+  // Queued so that the file includes any edit still in flight.
+  queue = queue.then(async () => {
+    try {
+      const response = await fetch("/api/wif");
+      if (!response.ok) throw new Error(response.statusText);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(await response.blob());
+      link.download = `${$("filename").value.trim() || "draft"}.wif`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch (error) {
+      $("status").textContent = error.message;
+    }
+  });
+}
+
+$("open").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", (event) => {
+  const [file] = event.target.files;
+  event.target.value = "";  // so the same file can be chosen again
+  if (file) openFile(file);
+});
+$("save").addEventListener("click", saveFile);
 canvas.addEventListener("click", onClick);
 $("undo").addEventListener("click", undo);
 $("new").addEventListener("click", () => run("new", {}));
@@ -220,7 +258,7 @@ for (const id of ["axis", "first", "last"]) {
   });
 }
 document.addEventListener("keydown", (event) => {
-  const typing = event.target.matches("input[type=number]");
+  const typing = event.target.matches("input[type=number], #filename");
   const isUndo = (event.ctrlKey || event.metaKey) && !event.shiftKey
     && event.key.toLowerCase() === "z";
   if (isUndo && !typing) {

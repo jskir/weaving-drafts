@@ -11,6 +11,13 @@
   <h1>Weaving draft <small>rising-shed jack loom</small></h1>
 
   <div class="bar">
+    <button id="open">Open WIF…</button>
+    <input id="file" type="file" accept=".wif" hidden>
+    <label>File name <input id="filename" value="draft"></label>
+    <button id="save">Save WIF</button>
+  </div>
+
+  <div class="bar">
     <button id="undo" title="Ctrl+Z">Undo</button>
     <label>Thread color <input type="color" id="color" value="#a23b2a"></label>
     <form id="size">
@@ -40,6 +47,7 @@
   </fieldset>
 
   <p id="status" role="status"></p>
+  <p id="notes" role="status"></p>
   <p class="hint">Click threading, tie-up, treadling or color cells to edit. Click an end or pick
     number to start a run; Shift-click to finish it. End 1 is at the right; pick 1 is at the top.</p>
 
