@@ -119,10 +119,41 @@ def set_color(draft, axis, first, last, color):
     _, color_field, _ = _axis(axis)
     colors = getattr(draft, color_field)
     _check_run(draft, axis, first, last)
-    if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
-        raise DraftError("color must look like #1f4e79")
+    _check_color(color)
     painted = (color.lower(),) * (last - first + 1)
     return replace(draft, **{color_field: colors[: first - 1] + painted + colors[last:]})
+
+
+def insert(draft, axis, at, color, count=1):
+    """Add empty threads of one color so that the first of them is number `at`.
+
+    Use at = length + 1 to add them after the last thread.
+    """
+    pattern_field, color_field, thread = _axis(axis)
+    pattern = getattr(draft, pattern_field)
+    colors = getattr(draft, color_field)
+    _check_int(f"new {thread} number", at, 1, len(pattern) + 1)
+    _check_int("count", count, 1, MAX_THREADS)
+    _check_color(color)
+    if len(pattern) + count > MAX_THREADS:
+        raise DraftError(f"a draft can have at most {MAX_THREADS} {thread}s")
+    return replace(draft, **{
+        pattern_field: pattern[: at - 1] + (None,) * count + pattern[at - 1 :],
+        color_field: colors[: at - 1] + (color.lower(),) * count + colors[at - 1 :],
+    })
+
+
+def delete(draft, axis, first, last):
+    """Remove a run; later threads are renumbered. At least one thread must remain."""
+    _check_run(draft, axis, first, last)
+    pattern_field, color_field, thread = _axis(axis)
+    if last - first + 1 == len(getattr(draft, pattern_field)):
+        raise DraftError(f"a draft needs at least one {thread}")
+    changes = {}
+    for field in (pattern_field, color_field):
+        values = getattr(draft, field)
+        changes[field] = values[: first - 1] + values[last:]
+    return replace(draft, **changes)
 
 
 def repeat(draft, axis, first, last, copies=1):
@@ -204,6 +235,11 @@ def _check_int(name, value, low, high):
 def _check_bool(name, value):
     if type(value) is not bool:
         raise DraftError(f"{name} must be true or false")
+
+
+def _check_color(color):
+    if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        raise DraftError("color must look like #1f4e79")
 
 
 def _check_run(draft, axis, first, last):

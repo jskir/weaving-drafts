@@ -19,6 +19,18 @@ Use **Save WIF** to keep it (your browser downloads the file) and **Open WIF** t
 The **Zoom** menu can fit the whole draft on screen. Below 44% it is view only, and
 colors blend. Cells are square, as for a balanced weave with equal ends and picks per inch.
 
+While you scroll, the threading stays at the top and the treadling at the right, with the
+tie-up in the corner (unless the window is too small to leave room for the drawdown).
+
+## Editing a run
+
+Click an end or pick number, then Shift-click another, to select a run.
+
+- **Insert before / after** adds unthreaded ends, or picks with no treadle, in the current
+  thread color. "Before" means the lower numbers: right of an end, above a pick.
+- **Delete run** removes the run and renumbers the rest.
+- **Undo** (Ctrl+Z) and **Redo** (Ctrl+Y or Ctrl+Shift+Z) keep up to 200 steps.
+
 ## WIF files
 
 - Thread, pick, shaft and treadle numbers are used as written.
@@ -43,7 +55,8 @@ colors blend. Cells are square, as for a balanced weave with equal ends and pick
 
 - `draft.py`: the draft and its operations, no web code.
 - `wif.py`: reading and writing WIF files.
-- `session.py`: `DraftSession.apply(name, params)`, `undo()`, `open_wif()` and `save_wif()`.
+- `session.py`: `DraftSession.apply(name, params)`, `undo()`, `redo()`, `open_wif()` and
+  `save_wif()`.
 - `web.py`, `static/`: HTTP layer and browser UI.
 
 A chat assistant should call `apply`, `undo` and `state` on a `DraftSession`. To let it

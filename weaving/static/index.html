@@ -29,6 +29,7 @@
 
   <div class="bar">
     <button id="undo" title="Ctrl+Z">Undo</button>
+    <button id="redo" title="Ctrl+Y or Ctrl+Shift+Z">Redo</button>
     <label>Thread color <input type="color" id="color" value="#a23b2a"></label>
     <form id="size">
       <label>Shafts <input name="shafts" type="number" min="2" max="8" required></label>
@@ -54,6 +55,11 @@
     <button id="mirror-full" title="1-2-3-4 becomes 1-2-3-4-4-3-2-1">Mirror (double turn)</button>
     <button id="reverse">Reverse</button>
     <button id="paint">Color run</button>
+    <span class="break"></span>
+    <button id="insert-before" title="The new threads take the lower numbers: right of the run in threading, above it in treadling">Insert before</button>
+    <button id="insert-after" title="The new threads take the higher numbers: left of the run in threading, below it in treadling">Insert after</button>
+    <label>How many <input id="count" type="number" min="1" value="1"></label>
+    <button id="delete">Delete run</button>
   </fieldset>
 
   <p id="status" role="status"></p>

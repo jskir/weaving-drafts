@@ -15,6 +15,8 @@ class WebTest(unittest.TestCase):
         self.assertTrue(response.json()["can_undo"])
         response = self.client.post("/api/undo")
         self.assertEqual(response.json()["draft"]["threading"][0], 1)
+        response = self.client.post("/api/redo")
+        self.assertEqual(response.json()["draft"]["threading"][0], 4)
 
     def test_save_and_open_wif(self):
         self.client.post("/api/operations/set_end", json={"end": 1, "shaft": 4})

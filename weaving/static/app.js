@@ -38,6 +38,7 @@ function request(path, body) {
 // params may be a function, so that toggles read the state left by earlier clicks.
 const run = (name, params) => request(`/api/operations/${name}`, params);
 const undo = () => request("/api/undo", {});
+const redo = () => request("/api/redo", {});
 
 function layout() {
   const d = state.draft;
@@ -63,6 +64,27 @@ function fitCell(d, scroller) {
   const width = scroller.clientWidth - 2 * GAP - 2;
   const height = Math.floor(window.innerHeight * 0.75) - 2 * GAP - 2;
   return Math.min(FULL_CELL, width / across, height / down);
+}
+
+/**
+ * Where the pinned parts are: threading and tie-up stay at the top, treadling and
+ * tie-up at the right. A part too big for half the view scrolls with everything else.
+ */
+function panes(L, scroller) {
+  const viewWidth = Math.min(scroller.clientWidth, L.width + 1);
+  const viewHeight = Math.min(scroller.clientHeight, L.height + 1);
+  const left = scroller.scrollLeft;
+  const top = scroller.scrollTop;
+  const sideStart = L.sideX - GAP;  // in draft coordinates, like L
+  const pinSide = L.width - sideStart < viewWidth / 2;
+  const pinTop = L.bodyY < viewHeight / 2;
+  // How far the side and top parts are shifted from draft to view coordinates.
+  const sideLeft = pinSide ? L.width + 1 - viewWidth : left;
+  return {
+    viewWidth, viewHeight, left, top, sideLeft,
+    headTop: pinTop ? 0 : top,
+    sideFrom: sideStart - sideLeft,  // view x where the side part begins
+  };
 }
 
 /** One pixel per thread, scaled down with smoothing: far faster than drawing cells. */
@@ -111,10 +133,7 @@ function draw() {
     canvas.style.width = canvas.style.height = "0";
     scroller.scrollLeft = scroller.scrollWidth - scroller.clientWidth - fromRight;
   }
-  const viewWidth = Math.min(scroller.clientWidth, L.width + 1);
-  const viewHeight = Math.min(scroller.clientHeight, L.height + 1);
-  const left = scroller.scrollLeft;
-  const top = scroller.scrollTop;
+  const { viewWidth, viewHeight, left, top, sideLeft, headTop, sideFrom } = panes(L, scroller);
   canvas.width = viewWidth * scale;
   canvas.height = viewHeight * scale;
   canvas.style.width = `${viewWidth}px`;
@@ -125,10 +144,16 @@ function draw() {
   const lastPick = Math.min(L.picks, Math.floor((top + viewHeight - L.bodyY) / CELL) + 1);
   const g = canvas.getContext("2d");
   g.scale(scale, scale);
-  g.translate(-left, -top);
   g.font = "10px system-ui, sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
+  // Draw in draft coordinates, shifted by how far that part has scrolled.
+  const shift = (x, y) => g.setTransform(scale, 0, 0, scale, -x * scale, -y * scale);
+  const cover = (x, y, width, height) => {
+    shift(0, 0);
+    g.fillStyle = "#fff";
+    g.fillRect(x, y, width, height);
+  };
 
   const grid = CELL >= GRID_CELL;
   const cell = (x, y, fill) => {
@@ -153,6 +178,48 @@ function draw() {
   const last = Number($("last").value);
   const selected = (name, n) => axis === name && n >= first && n <= last;
 
+  // Outline the blocks that have no grid lines to show their extent.
+  const outline = (x, y, width, height) => {
+    if (grid) return;
+    g.strokeStyle = "#999";
+    g.strokeRect(x, y, width, height);
+  };
+
+  // The drawdown first, so that the pinned parts can be painted over it.
+  shift(left, top);
+  if (!grid) {
+    drawCloth(g, d, [firstEnd, lastEnd], [firstPick, lastPick], endX(lastEnd), pickY(firstPick));
+  }
+  for (let pick = firstPick; grid && pick <= lastPick; pick++) {
+    const row = state.treadle_rows[d.treadling[pick - 1] - 1];
+    for (let end = firstEnd; end <= lastEnd; end++) {
+      const up = row ? row[end - 1] : null;
+      const fill = up === null ? "#ddd" : up ? d.warp_colors[end - 1] : d.weft_colors[pick - 1];
+      cell(endX(end), pickY(pick), fill);
+    }
+  }
+
+  // Treadling, at the right. Start 1px in to keep the drawdown's border.
+  cover(sideFrom + 1, 0, viewWidth - sideFrom, viewHeight);
+  shift(sideLeft, top);
+  outline(L.sideX, L.bodyY, d.treadles * CELL, L.picks * CELL);
+  for (let pick = firstPick; pick <= lastPick; pick++) {
+    const y = pickY(pick);
+    for (let t = 1; t <= d.treadles; t++) {
+      cell(L.sideX + (t - 1) * CELL, y, d.treadling[pick - 1] === t ? "#222" : "#fff");
+    }
+    cell(L.weftX, y, d.weft_colors[pick - 1]);
+    if (selected("treadling", pick)) {
+      g.fillStyle = "#ffd54f";
+      g.fillRect(L.numberX + 2, y, 2 * CELL - 2, CELL);
+    }
+    text(pick, L.numberX + CELL / 2, y);
+  }
+
+  // Threading, at the top.
+  cover(0, 0, viewWidth, L.bodyY - headTop);
+  shift(left, headTop);
+  outline(0, L.threadingY, L.ends * CELL, d.shafts * CELL);
   for (let end = firstEnd; end <= lastEnd; end++) {
     const x = endX(end);
     if (selected("threading", end)) {
@@ -167,6 +234,10 @@ function draw() {
     }
   }
 
+  // Tie-up, in the corner.
+  cover(sideFrom + 1, 0, viewWidth - sideFrom, L.bodyY - headTop);
+  shift(sideLeft, headTop);
+  outline(L.sideX, L.threadingY, d.treadles * CELL, d.shafts * CELL);
   for (let t = 1; t <= d.treadles; t++) {
     const x = L.sideX + (t - 1) * CELL;
     text(t, x, L.warpY);
@@ -175,34 +246,6 @@ function draw() {
     }
   }
   for (let shaft = 1; shaft <= d.shafts; shaft++) text(shaft, L.weftX, shaftY(shaft));
-
-  if (!grid) {
-    // Outline the blocks that have no grid lines to show their extent.
-    g.strokeStyle = "#999";
-    g.strokeRect(0, L.threadingY, L.ends * CELL, d.shafts * CELL);
-    g.strokeRect(L.sideX, L.threadingY, d.treadles * CELL, d.shafts * CELL);
-    g.strokeRect(L.sideX, L.bodyY, d.treadles * CELL, L.picks * CELL);
-    drawCloth(g, d, [firstEnd, lastEnd], [firstPick, lastPick], endX(lastEnd), pickY(firstPick));
-  }
-
-  for (let pick = firstPick; pick <= lastPick; pick++) {
-    const y = pickY(pick);
-    const row = state.treadle_rows[d.treadling[pick - 1] - 1];
-    for (let end = firstEnd; grid && end <= lastEnd; end++) {
-      const up = row ? row[end - 1] : null;
-      const fill = up === null ? "#ddd" : up ? d.warp_colors[end - 1] : d.weft_colors[pick - 1];
-      cell(endX(end), y, fill);
-    }
-    for (let t = 1; t <= d.treadles; t++) {
-      cell(L.sideX + (t - 1) * CELL, y, d.treadling[pick - 1] === t ? "#222" : "#fff");
-    }
-    cell(L.weftX, y, d.weft_colors[pick - 1]);
-    if (selected("treadling", pick)) {
-      g.fillStyle = "#ffd54f";
-      g.fillRect(L.numberX + 2, y, 2 * CELL - 2, CELL);
-    }
-    text(pick, L.numberX + CELL / 2, y);
-  }
 }
 
 function onClick(event) {
@@ -214,8 +257,12 @@ function onClick(event) {
   const d = state.draft;
   const L = layout();
   const box = canvas.getBoundingClientRect();
-  const x = event.clientX - box.left + canvas.parentElement.parentElement.scrollLeft;
-  const y = event.clientY - box.top + canvas.parentElement.parentElement.scrollTop;
+  const view = panes(L, canvas.parentElement.parentElement);
+  const viewX = event.clientX - box.left;
+  const viewY = event.clientY - box.top;
+  // Convert to draft coordinates according to which part was clicked.
+  const x = viewX + (viewX >= view.sideFrom ? view.sideLeft : view.left);
+  const y = viewY + (viewY < L.bodyY - view.headTop ? view.headTop : view.top);
   const color = $("color").value;
 
   const end = x >= 0 && x < L.ends * CELL ? L.ends - Math.floor(x / CELL) : null;
@@ -262,6 +309,7 @@ function syncControls() {
   fields.ends.value = d.threading.length;
   fields.picks.value = d.treadling.length;
   $("undo").disabled = !state.can_undo;
+  $("redo").disabled = !state.can_redo;
 }
 
 function selection() {
@@ -321,6 +369,23 @@ $("zoom").addEventListener("change", () => {
   if (state) draw();
 });
 $("undo").addEventListener("click", undo);
+$("redo").addEventListener("click", redo);
+
+/** Insert new threads beside the selected run, then select them. */
+async function insert(after) {
+  const { axis, first, last } = selection();
+  const at = after ? last + 1 : first;
+  const count = Number($("count").value);
+  await run("insert", { axis, at, count, color: $("color").value });
+  if ($("status").textContent) return;
+  $("first").value = anchor = at;
+  $("last").value = at + count - 1;
+  draw();
+}
+
+$("insert-before").addEventListener("click", () => insert(false));
+$("insert-after").addEventListener("click", () => insert(true));
+$("delete").addEventListener("click", () => run("delete", selection()));
 $("new").addEventListener("click", () => run("new", {}));
 $("size").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -344,11 +409,14 @@ for (const id of ["axis", "first", "last"]) {
 }
 document.addEventListener("keydown", (event) => {
   const typing = event.target.matches("input[type=number], #filename");
-  const isUndo = (event.ctrlKey || event.metaKey) && !event.shiftKey
-    && event.key.toLowerCase() === "z";
-  if (isUndo && !typing) {
+  const key = event.key.toLowerCase();
+  if (typing || !(event.ctrlKey || event.metaKey)) return;
+  if (key === "z" && !event.shiftKey) {
     event.preventDefault();
     undo();
+  } else if (key === "y" || key === "z") {
+    event.preventDefault();
+    redo();
   }
 });
 

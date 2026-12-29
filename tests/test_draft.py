@@ -127,7 +127,48 @@ class RunOperationTest(unittest.TestCase):
         )
 
 
+    def test_insert_adds_empty_threads_at_either_side_of_a_run(self):
+        self.assert_run(
+            ops.insert,
+            (1, None, None, 2, 3, 4),
+            (RED, "#abcdef", "#abcdef", BLUE, GREEN, BLACK),
+            at=2, color="#ABCDEF", count=2,
+        )
+        self.assert_run(
+            ops.insert,
+            (1, 2, 3, 4, None),
+            (RED, BLUE, GREEN, BLACK, RED),
+            at=5, color=RED,
+        )
+
+    def test_delete_renumbers_but_keeps_one_thread(self):
+        self.assert_run(ops.delete, (1, 4), (RED, BLACK), first=2, last=3)
+        d = ops.new_draft()
+        for call in (
+            lambda: ops.delete(d, "threading", 1, 32),
+            lambda: ops.insert(d, "threading", 34, RED),
+            lambda: ops.insert(d, "threading", 1, RED, count=ops.MAX_THREADS),
+        ):
+            with self.assertRaises(ops.DraftError):
+                call()
+
+
 class SessionTest(unittest.TestCase):
+    def test_redo_restores_undone_changes_until_a_new_edit(self):
+        session = DraftSession()
+        session.apply("set_end", {"end": 1, "shaft": 3})
+        first_edit = session.draft
+        session.apply("set_end", {"end": 1, "shaft": 4})
+        second_edit = session.draft
+        session.undo()
+        session.undo()
+        self.assertEqual(session.redo(), first_edit)
+        self.assertEqual(session.redo(), second_edit)
+        self.assertEqual(session.redo(), second_edit)
+        session.undo()
+        session.apply("set_end", {"end": 1, "shaft": 2})
+        self.assertFalse(session.state()["can_redo"])
+
     def test_undo_steps_back_one_change_at_a_time(self):
         session = DraftSession()
         original = session.draft

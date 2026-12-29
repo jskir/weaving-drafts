@@ -47,5 +47,10 @@ def create_app(session=None):
         session.undo()
         return session.state()
 
+    @app.post("/api/redo")
+    def redo():
+        session.redo()
+        return session.state()
+
     app.mount("/", StaticFiles(directory=STATIC, html=True), name="static")
     return app

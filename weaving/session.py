@@ -1,4 +1,4 @@
-"""An editable draft with undo: the single entry point for the UI and, later, chat.
+"""An editable draft with undo and redo: the single entry point for the UI and, later, chat.
 
 Call ``apply(name, params)`` with a name from OPERATIONS.
 """
@@ -19,6 +19,8 @@ OPERATIONS = {
     "set_pick": ops.set_pick,
     "set_tieup": ops.set_tieup,
     "set_color": ops.set_color,
+    "insert": ops.insert,
+    "delete": ops.delete,
     "repeat": ops.repeat,
     "mirror": ops.mirror,
     "reverse": ops.reverse,
@@ -33,6 +35,7 @@ class DraftSession:
     def __init__(self, draft=None):
         self.draft = draft or ops.new_draft()
         self._history = []
+        self._future = []
         self._lock = threading.RLock()
 
     def apply(self, name, params=None):
@@ -60,20 +63,31 @@ class DraftSession:
     def _commit(self, result):
         if result != self.draft:
             self._history = (self._history + [self.draft])[-HISTORY_LIMIT:]
+            self._future = []
             self.draft = result
         return self.draft
 
     def undo(self):
         with self._lock:
             if self._history:
+                self._future.append(self.draft)
                 self.draft = self._history.pop()
             return self.draft
 
+    def redo(self):
+        """Restore what undo took away. A new edit discards it."""
+        with self._lock:
+            if self._future:
+                self._history.append(self.draft)
+                self.draft = self._future.pop()
+            return self.draft
+
     def state(self):
-        """The draft, each treadle's drawdown row and undo availability, as plain data."""
+        """The draft, treadle drawdown rows and undo/redo availability, as plain data."""
         with self._lock:
             return {
                 "draft": self.draft.to_dict(),
                 "treadle_rows": ops.treadle_rows(self.draft),
                 "can_undo": bool(self._history),
+                "can_redo": bool(self._future),
             }
